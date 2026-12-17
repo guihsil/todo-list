@@ -1,20 +1,51 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
 from rest_framework import status
+
+from django.utils import timezone
 
 from .models import Task, Category
 from .serializers import TasksSerializer, CategorySerializer
+
+class CustomPagination(PageNumberPagination):
+    page_size = 2
+    page_size_query_param = 'limit'
+    max_page_size = 100
 
 # =================================
 # TASKS
 # =================================
 @api_view(['GET'])
 def get_tasks(request):
-    if request.method == 'GET':
-        tasks = Task.objects.all()
-        serializer = TasksSerializer(tasks, many=True)
-        return Response(serializer.data)    
-    return Response(status=status.HTTP_400_BAD_REQUEST)
+    tasks = Task.objects.all()
+    task_status = request.query_params.get('status')
+    priority = request.query_params.get('priority')
+    category_id = request.query_params.get('category_id')
+    overdue = request.query_params.get('overdue')
+    search = request.query_params.get('search')
+
+    if task_status:
+        tasks = tasks.filter(status=task_status)
+    if priority:
+        tasks = tasks.filter(priority=priority)
+    if category_id:
+        tasks = tasks.filter(category_id=category_id)
+    if search:
+        tasks = tasks.filter(title__icontains=search)
+    if overdue and overdue.lower() == 'true':
+        tasks = tasks.filter(
+            due_date__lt=timezone.now()
+        ).exclude(
+            status__in=['COMPLETED', 'CANCELED']
+        )
+    paginator = CustomPagination()
+    page = paginator.paginate_queryset(tasks, request)
+    if paginator is not None:
+        serializer = TasksSerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+    serializer = TasksSerializer(tasks, many=True)
+    return Response(serializer.data, status=status.HTTP_200_OK)
 
 @api_view(['GET'])
 def get_task_by_id(request):
@@ -73,14 +104,19 @@ def get_categories(request):
     if request.method == 'GET':
         categories = Category.objects.all()
         serializer = CategorySerializer(categories, many=True)
+        paginator = CustomPagination()
+        page = paginator.paginate_queryset(tasks, request)
+        if paginator is not None:
+            serializer = TasksSerializer(page, many=True)
+            return paginator.get_paginated_response(serializer.data)
         return Response(serializer.data)
     return Response(status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET'])
-def get_category_by_id(request):
+def get_category_by_id(request, id):
     if request.method == 'GET':
         try:
-            category = Category.objects.all()
+            category = Category.objects.get(pk=id)
         except:
             return Response(status=status.HTTP_404_NOT_FOUND)
         serializer = CategorySerializer(category)

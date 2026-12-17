@@ -12,7 +12,7 @@ urlpatterns = [
 
     #Categories
     path('categories/', views.get_categories, name='get_all_categories'),
-    path('categories/<str:id>', views.get_category_by_id, name='get_category_by_id'),
+    path('category/<str:id>', views.get_category_by_id, name='get_category_by_id'),
     path('create_category/', views.create_category, name='create_category'),
     path('update_category/<str:id>', views.update_category, name='update_category'),
     path('delete_category/<str:id>', views.delete_category, name='delete_category')
